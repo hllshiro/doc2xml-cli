@@ -29,6 +29,7 @@ export const RESUME_POINTS = [
   { value: 3, name: '从「渲染矢量图并更新 Markdown 路径」开始', previousLayer: 'docxConvert' },
   { value: 4, name: '从「清理 Markdown HTML 标记」开始', previousLayer: 'mediaConvert' },
   { value: 5, name: '从「AI 图片识别与替换」开始', previousLayer: 'mdCleanup' },
+  { value: 6, name: '从「拆分 Markdown 章节」开始', previousLayer: 'imageRecognition' },
 ] as const
 
 /** 将 OutputContext 持久化到 {outputPath}/{layer}/context.json */

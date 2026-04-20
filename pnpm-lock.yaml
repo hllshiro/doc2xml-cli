@@ -23,6 +23,9 @@ importers:
       listr2:
         specifier: ^8.3.3
         version: 8.3.3
+      xmllint-wasm:
+        specifier: ^5.2.0
+        version: 5.2.0(@types/node@22.19.17)
     devDependencies:
       '@types/node':
         specifier: ^22.15.29
@@ -1544,6 +1547,12 @@ packages:
     resolution: {integrity: sha512-42AtmgqjV+X1VpdOfyTGOYRi0/zsoLqtXQckTmqTeybT+BDIbM/Guxo7x3pE2vtpr1ok6xRqM9OpBe+Jyoqyww==}
     engines: {node: '>=18'}
 
+  xmllint-wasm@5.2.0:
+    resolution: {integrity: sha512-GVMuR3ViU8R7sakcVm/4GClMtCV8p7xgjXZlc6GmvPpInIz4V41lmRnjSd4uKhVkf5MZj97wEZkPM4RMAhojuQ==}
+    engines: {node: '>=16'}
+    peerDependencies:
+      '@types/node': '>=16'
+
   yocto-queue@0.1.0:
     resolution: {integrity: sha512-rVksvsnNCdJ/ohGc6xgPwyN8eheCxsiLM8mxuE/t/mOVqJewPuO1miLpTHQiRgTKCLexL4MeAFVagts7HmNZ2Q==}
     engines: {node: '>=10'}
@@ -2857,6 +2866,10 @@ snapshots:
       ansi-styles: 6.2.3
       string-width: 7.2.0
       strip-ansi: 7.2.0
+
+  xmllint-wasm@5.2.0(@types/node@22.19.17):
+    dependencies:
+      '@types/node': 22.19.17
 
   yocto-queue@0.1.0: {}
 

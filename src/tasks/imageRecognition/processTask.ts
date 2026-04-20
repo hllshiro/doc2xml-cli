@@ -1,7 +1,5 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { basename, dirname, extname, join } from 'node:path'
-import { confirm } from '@inquirer/prompts'
-import { ListrInquirerPromptAdapter } from '@listr2/prompt-adapter-inquirer'
 import { createOpenAICompatible } from '@ai-sdk/openai-compatible'
 import type { ListrTask } from 'listr2'
 import type { AppContext } from '../../context.js'
@@ -18,6 +16,61 @@ import {
 } from './helpers.js'
 import { TimeoutError, recognizeImage, recognizeWithValidation } from './recognition.js'
 import type { FailedImage, RecognitionResult } from './types.js'
+
+const RETRY_TIMEOUT_SECONDS = 5
+
+function confirmRetryWithTimeout(
+  updateOutput: (msg: string) => void,
+  failedCount: number
+): Promise<boolean> {
+  return new Promise((resolve, reject) => {
+    let remaining = RETRY_TIMEOUT_SECONDS
+
+    const updateMsg = (): void => {
+      updateOutput(
+        `${failedCount} 张图片识别失败，${remaining} 秒后自动重试... (按 N 取消)`
+      )
+    }
+    updateMsg()
+
+    const interval = setInterval(() => {
+      remaining--
+      if (remaining <= 0) {
+        cleanup()
+        resolve(true)
+      } else {
+        updateMsg()
+      }
+    }, 1000)
+
+    process.stdin.setRawMode(true)
+    process.stdin.resume()
+
+    const onData = (data: Buffer): void => {
+      const key = data.toString()
+      if (key === '\x03') {
+        cleanup()
+        const err = new Error('User cancelled')
+        err.name = 'ExitPromptError'
+        reject(err)
+      } else if (key.toLowerCase() === 'n') {
+        cleanup()
+        resolve(false)
+      }
+    }
+
+    process.stdin.on('data', onData)
+
+    function cleanup(): void {
+      clearInterval(interval)
+      process.stdin.removeListener('data', onData)
+      try {
+        process.stdin.setRawMode(false)
+        process.stdin.pause()
+      } catch { /* ignore */ }
+    }
+  })
+}
 
 async function attemptImageRecognition(
   provider: ReturnType<typeof createOpenAICompatible>,
@@ -189,15 +242,15 @@ export function processImagesTask(ctx: AppContext): ListrTask<AppContext> {
 
       // 失败任务重试
       while (failedImages.length > 0) {
-        task.output = `${failedImages.length} 张图片识别失败，等待确认...`
-        const retryConfirmed = await task.prompt(ListrInquirerPromptAdapter).run(confirm, {
-          message: `${failedImages.length} 张图片识别失败，是否重试这些图片？`,
-          default: true,
-        })
+        const retryConfirmed = await confirmRetryWithTimeout(
+          (msg) => { task.output = msg },
+          failedImages.length
+        )
         if (!retryConfirmed) {
           logger.info(`用户放弃重试 ${failedImages.length} 张失败图片`, '识别并替换图片内容')
           break
         }
+        logger.info(`自动重试 ${failedImages.length} 张失败图片`, '识别并替换图片内容')
 
         const retryList = [...failedImages]
         failedImages.length = 0

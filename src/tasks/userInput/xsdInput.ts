@@ -1,9 +1,9 @@
 import { input } from '@inquirer/prompts'
 import { ListrInquirerPromptAdapter } from '@listr2/prompt-adapter-inquirer'
 import type { ListrTask } from 'listr2'
-import type { AppContext } from '../context.js'
-import { loadCache, saveCache } from '../utils.js'
-import { logger } from '../logger.js'
+import type { AppContext } from '../../context.js'
+import { loadCache, saveCache } from '../../utils.js'
+import { logger } from '../../logger.js'
 
 import { access, readFile } from 'fs/promises'
 import { isAbsolute, join } from 'path'
@@ -58,7 +58,29 @@ export const xsdInputTask: ListrTask<AppContext> = {
     const cache = await loadCache()
     logger.debug(`已加载缓存: ${JSON.stringify(cache)}`, 'XSD输入')
 
-    // 提示用户输入 XSD 路径（每次都必须输入，不允许跳过）
+    // 恢复模式：从缓存静默加载
+    if (ctx.startFrom !== undefined && ctx.startFrom > 0 && cache.xsdInputPath) {
+      const cachedPath = isAbsolute(cache.xsdInputPath)
+        ? cache.xsdInputPath
+        : join(process.cwd(), cache.xsdInputPath)
+      try {
+        const content = await readFile(cachedPath, 'utf-8')
+        const validation = validateXsdContent(content)
+        if (validation.valid) {
+          ctx.xsdSchema = { path: cachedPath, content }
+          task.output = `✓ XSD Schema 已从缓存加载: ${cachedPath}`
+          logger.info(`恢复模式 - 已从缓存加载 XSD: ${cachedPath}`, 'XSD输入')
+          return
+        }
+        logger.warn(`恢复模式 - 缓存的 XSD 内容验证失败: ${validation.error}，回退到交互输入`, 'XSD输入')
+      } catch {
+        logger.warn('恢复模式 - 缓存的 XSD 文件无法读取，回退到交互输入', 'XSD输入')
+      }
+    } else if (ctx.startFrom !== undefined && ctx.startFrom > 0) {
+      logger.warn('恢复模式 - 缓存中无 XSD 路径，回退到交互输入', 'XSD输入')
+    }
+
+    // 交互输入
     const xsdPath = await task.prompt(ListrInquirerPromptAdapter).run(input, {
       message: '请输入 XSD Schema 文件路径（用于验证 XML 结构）：',
       default: cache.xsdInputPath,

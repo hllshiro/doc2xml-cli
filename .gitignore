@@ -18,6 +18,7 @@ pnpm-debug.log*
 Thumbs.db
 
 # Editor
+.qoder/
 .vscode/
 .idea/
 *.suo
@@ -35,4 +36,4 @@ module/**/obj/
 module/**/bin/
 module/**/.vs/
 
-*.docx
+test.*

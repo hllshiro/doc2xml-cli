@@ -7,6 +7,13 @@ export interface OutputContext {
   mediaPath: string
 }
 
+export interface XsdSchema {
+  /** XSD 文件的绝对路径 */
+  path: string
+  /** XSD 文件内容 */
+  content: string
+}
+
 export interface AppContext {
   /** 用户输入的 .docx 文件绝对路径 */
   inputPath: string
@@ -18,6 +25,8 @@ export interface AppContext {
   lastContext?: OutputContext
   /** 恢复起始任务索引，undefined 表示从头开始 */
   startFrom?: number
+  /** XSD Schema 定义，用于验证 XML 结构 */
+  xsdSchema?: XsdSchema
 }
 
 export function createContext(): AppContext {

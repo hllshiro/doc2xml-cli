@@ -2,6 +2,7 @@ import { createContext } from './context.js'
 import { createRunner } from './runner.js'
 import { logger } from './logger.js'
 import { docxInputTask } from './tasks/docxInput.js'
+import { xsdInputTask } from './tasks/xsdInput.js'
 import { pandocCheckTask } from './tasks/pandocCheck.js'
 import { docxConvertTask } from './tasks/docxConvert.js'
 import { mediaConvertTask } from './tasks/mediaConvert.js'
@@ -25,6 +26,7 @@ const ctx = createContext()
 const runner = createRunner(ctx)
 
 runner.add(docxInputTask)
+runner.add(xsdInputTask)
 runner.add(withSkipOnResume(pandocCheckTask, 1))
 runner.add(withSkipOnResume(docxConvertTask, 2))
 runner.add(withSkipOnResume(mediaConvertTask, 3))

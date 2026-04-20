@@ -37,7 +37,7 @@ export const docxInputTask: ListrTask<AppContext> = {
     const docxPath = await task.prompt(ListrInquirerPromptAdapter).run(input, {
       message:
         '\x1b[33m⚠ 提示：请确保文档中所有公式已转换为 Office Math 格式\x1b[0m\n' +
-        '请输入 .docx 文件路径：\n',
+        '请输入 .docx 文件路径：',
       default: cache.docxInputPath,
       validate: async (value: string) => {
         const error = await validateDocxPath(value)

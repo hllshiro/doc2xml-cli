@@ -38,7 +38,8 @@ export const RESUME_POINTS = [
   { value: 3, name: '从「渲染矢量图并更新 Markdown 路径」开始', previousLayer: 'docxConvert' },
   { value: 4, name: '从「清理 Markdown HTML 标记」开始', previousLayer: 'mediaConvert' },
   { value: 5, name: '从「AI 图片识别与替换」开始', previousLayer: 'mdCleanup' },
-  // { value: 6, name: '从「拆分 Markdown 章节」开始', previousLayer: 'imageRecognition' },
+  { value: 6, name: '从「AI 生成 XML 文档」开始', previousLayer: 'imageRecognition' },
+  // { value: 7, name: '从「拆分 Markdown 章节」开始', previousLayer: 'xmlGenerate' },
 ] as const
 
 /** 将 OutputContext 持久化到 {outputPath}/{layer}/context.json */
@@ -77,14 +78,16 @@ export function rebuildOutputContext(
   layer: string,
   inputPath: string
 ): OutputContext {
-  const outFilename = basename(inputPath).replace(/\.docx$/i, '.md')
+  const isXml = layer === 'xmlGenerate'
+  const outFilename = basename(inputPath).replace(/\.docx$/i, isXml ? '.xml' : '.md')
   return {
     outFilename,
     outputPath: join(outputPath, layer, outFilename),
-    // mdCleanup 的 mediaPath 继承自 mediaConvert
     mediaPath:
       layer === 'mdCleanup'
         ? join(outputPath, 'mediaConvert', 'media')
-        : join(outputPath, layer, 'media'),
+        : isXml
+          ? join(outputPath, 'imageRecognition', 'media')
+          : join(outputPath, layer, 'media'),
   }
 }

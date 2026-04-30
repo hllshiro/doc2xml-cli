@@ -13,6 +13,7 @@ const zipPath = resolve('release', pkg.version, zipName)
 const artifacts = [
   resolve('dist/cli-task-tool.exe'),
   resolve('dist/module'),
+  resolve('dist/prompts'),
 ]
 
 for (const f of artifacts) {
@@ -29,12 +30,13 @@ mkdirSync(unpackDir, { recursive: true })
 // 拷贝发行文件到 unpack 目录
 copyFileSync(resolve('dist/cli-task-tool.exe'), join(unpackDir, 'cli-task-tool.exe'))
 cpSync(resolve('dist/module'), join(unpackDir, 'module'), { recursive: true })
+cpSync(resolve('dist/prompts'), join(unpackDir, 'prompts'), { recursive: true })
 
 // 清理旧 zip，重新打包
 if (existsSync(zipPath)) rmSync(zipPath)
 execSync(
   `powershell -NoProfile -Command "Compress-Archive -Path '${unpackDir}' -DestinationPath '${zipPath}'"`,
-  { stdio: 'inherit' },
+  { stdio: 'inherit' }
 )
 
 console.log(`Released: release/${pkg.version}/${zipName}`)

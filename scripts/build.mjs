@@ -1,6 +1,6 @@
 import { build } from 'esbuild'
 import { execSync } from 'node:child_process'
-import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { copyFileSync, cpSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { inject } from 'postject'
 
@@ -27,6 +27,11 @@ await build({
   },
 })
 console.log('Bundle complete: dist/bundle.cjs')
+
+// Step 1.5: Copy prompts to dist
+console.log('Copying prompts to dist...')
+cpSync('prompts', join(outDir, 'prompts'), { recursive: true })
+console.log('Prompts copied: dist/prompts/')
 
 // Step 2: Generate SEA blob
 console.log('Generating SEA blob...')

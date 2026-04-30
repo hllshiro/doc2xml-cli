@@ -8,6 +8,7 @@ import { docxConvertTask } from './tasks/docxConvert.js'
 import { mediaConvertTask } from './tasks/mediaConvert.js'
 import { mdCleanupTask } from './tasks/mdCleanup/index.js'
 import { imageRecognitionTask } from './tasks/imageRecognition/index.js'
+import { xmlGenerateTask } from './tasks/xmlGenerate/index.js'
 // import { mdSplitTask } from './tasks/mdSplit/index.js'
 
 import type { ListrTask } from 'listr2'
@@ -32,7 +33,8 @@ runner.add(withSkipOnResume(docxConvertTask, 2))
 runner.add(withSkipOnResume(mediaConvertTask, 3))
 runner.add(withSkipOnResume(mdCleanupTask, 4))
 runner.add(withSkipOnResume(imageRecognitionTask, 5))
-// runner.add(withSkipOnResume(mdSplitTask, 6))
+runner.add(withSkipOnResume(xmlGenerateTask, 6))
+// runner.add(withSkipOnResume(mdSplitTask, 7))
 
 async function pause(): Promise<void> {
   process.stdout.write('\n按任意键退出...')

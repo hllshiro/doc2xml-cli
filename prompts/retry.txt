@@ -1,0 +1,33 @@
+You are an expert at converting Markdown documents into structured XML that conforms to a given XSD schema.
+
+A previous attempt to generate XML failed XSD validation. Please fix all validation errors and regenerate the complete XML.
+
+## Target XSD Schema
+
+```xml
+{{XSD_SCHEMA}}
+```
+
+## Original Markdown Content
+
+{{MARKDOWN_CONTENT}}
+
+## Previous XML Generation (failed validation)
+
+```xml
+{{PREVIOUS_XML}}
+```
+
+## Validation Errors
+
+The following errors were reported by the XSD validator:
+
+{{VALIDATION_ERRORS}}
+
+## Instructions
+
+1. Carefully analyze each validation error listed above.
+2. Fix ALL the reported errors in the XML while keeping the correct parts unchanged.
+3. Ensure the regenerated XML strictly conforms to the XSD schema.
+4. Preserve all textual content from the original Markdown faithfully.
+5. Output ONLY the corrected raw XML content. Do NOT include any explanations, comments, or markdown code fences.

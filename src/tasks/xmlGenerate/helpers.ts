@@ -10,7 +10,10 @@ import { RETRY_TIMEOUT_SECONDS, SNIPPET_MAX_LENGTH } from './constants.js'
 // - dev（CJS）：同上，通过 __dirname 推导
 const _dir = typeof __dirname !== 'undefined' ? __dirname : dirname(fileURLToPath(import.meta.url))
 const seaPromptsDir = resolve(dirname(process.execPath), 'prompts')
-const devPromptsDir = resolve(_dir, '../../prompts')
+// 从 src/tasks/xmlGenerate/helpers.ts 到根目录需 ../../../prompts
+// 从 dist/bundle.cjs 到根目录需 ../prompts
+const isSrcEnv = _dir.includes('/src/') || _dir.includes('\\src\\')
+const devPromptsDir = isSrcEnv ? resolve(_dir, '../../../prompts') : resolve(_dir, '../prompts')
 const promptsDir = existsSync(seaPromptsDir) ? seaPromptsDir : devPromptsDir
 
 export async function loadPrompt(name: string): Promise<string> {

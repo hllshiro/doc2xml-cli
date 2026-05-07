@@ -1,5 +1,6 @@
 import { Command } from 'commander'
 import { extname } from 'node:path'
+import { logger } from './logger.js'
 
 export type OutputFormat = 'md' | 'xml'
 
@@ -49,7 +50,7 @@ export function parseCliArgs(): CliOptions {
     else if (ext === '.xml') outputFormat = 'xml'
   }
 
-  return {
+  const result: CliOptions = {
     input: opts.input,
     output: opts.output,
     outputFormat,
@@ -62,6 +63,14 @@ export function parseCliArgs(): CliOptions {
     ci: opts.ci ?? false,
     maxRetries: opts.maxRetries ?? 3,
   }
+
+  // 非 TTY 环境（如 CI/CD）强制启用 CI 模式
+  if (!process.stdout.isTTY) {
+    result.ci = true
+    logger.warn('[WARN] 检测到非 TTY 环境，已强制启用 CI 模式（跳过所有交互）')
+  }
+
+  return result
 }
 
 export function validateCiRequirements(opts: CliOptions): void {

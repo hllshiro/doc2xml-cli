@@ -2,9 +2,11 @@
 
 一个交互式 CLI 工具，用于将 DOCX 文档转换为 Markdown 或 XML 格式，支持 AI 图像识别、矢量图转换、XSD 校验等高级功能。
 
+> 由于矢量图转换使用了 Windows API 实现，目前仅支持 Windows 系统。
+
 ## 功能特性
 
-- **DOCX 转 Markdown / XML**: 基于 Pandoc 的高质量文档转换，输出格式由 `--output` 后缀决定
+- **DOCX 转 Markdown / XML**: 基于 Pandoc 的高质量文档转换
 - **矢量图处理**: 将 EMF/WMF 矢量图转换为 SVG 格式
 - **AI 图像识别**: 使用大语言模型识别图片内容，三级分类（ASCII / LaTeX / 描述）+ 可选校验
 - **AI 生成 XML**: 根据 Markdown 内容和 XSD Schema，通过 AI 流式生成 XML 并自动校验

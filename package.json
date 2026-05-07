@@ -9,7 +9,7 @@
     "build": "node scripts/build.mjs",
     "build:net": "node scripts/build-net.mjs",
     "clean": "node scripts/clean.mjs",
-    "release": "pnpm build:net && pnpm build && node scripts/release.mjs",
+    "release": "node scripts/release.mjs",
     "lint": "eslint \"src/**/*.ts\"",
     "format": "prettier --write \"src/**/*.ts\"",
     "test": "vitest --run"

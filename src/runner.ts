@@ -5,5 +5,6 @@ export function createRunner(ctx: AppContext): Listr<AppContext> {
   return new Listr<AppContext>([], {
     ctx,
     rendererOptions: { collapseSubtasks: false },
+    fallbackRendererCondition: () => ctx.cli.ci,
   })
 }

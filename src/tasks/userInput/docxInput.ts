@@ -31,6 +31,20 @@ export const docxInputTask: ListrTask<AppContext> = {
   title: '输入文档路径',
   task: async (ctx, task) => {
     logger.info('开始获取用户输入', '输入文档路径')
+
+    // CI 模式：直接使用 CLI 参数
+    if (ctx.cli.ci) {
+      const docxPath = ctx.cli.input!
+      const error = await validateDocxPath(docxPath)
+      if (error) throw new Error(error)
+
+      ctx.inputPath = isAbsolute(docxPath) ? docxPath : join(process.cwd(), docxPath)
+      ctx.outputPath = join(dirname(ctx.inputPath), 'out')
+      logger.info(`路径解析完成 - 输入: ${ctx.inputPath}, 输出: ${ctx.outputPath}`, '输入文档路径')
+      return
+    }
+
+    // 交互模式
     const cache = await loadCache()
     logger.debug(`已加载缓存: ${JSON.stringify(cache)}`, '输入文档路径')
 
@@ -38,7 +52,7 @@ export const docxInputTask: ListrTask<AppContext> = {
       message:
         '\x1b[33m⚠ 提示：请确保文档中所有公式已转换为 Office Math 格式\x1b[0m\n' +
         '请输入 .docx 文件路径：',
-      default: cache.docxInputPath,
+      default: ctx.cli.input ?? cache.docxInputPath,
       validate: async (value: string) => {
         const error = await validateDocxPath(value)
         return error ?? true

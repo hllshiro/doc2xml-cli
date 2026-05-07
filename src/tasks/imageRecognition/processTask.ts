@@ -21,15 +21,16 @@ const RETRY_TIMEOUT_SECONDS = 5
 
 function confirmRetryWithTimeout(
   updateOutput: (msg: string) => void,
-  failedCount: number
+  failedCount: number,
+  options: { ci: boolean; maxRetries: number; currentRetry: number }
 ): Promise<boolean> {
+  if (options.currentRetry >= options.maxRetries) return Promise.resolve(false)
+  if (options.ci) return Promise.resolve(true)
   return new Promise((resolve, reject) => {
     let remaining = RETRY_TIMEOUT_SECONDS
 
     const updateMsg = (): void => {
-      updateOutput(
-        `${failedCount} 张图片识别失败，${remaining} 秒后自动重试... (按 N 取消)`
-      )
+      updateOutput(`${failedCount} 张图片识别失败，${remaining} 秒后自动重试... (按 N 取消)`)
     }
     updateMsg()
 
@@ -67,7 +68,9 @@ function confirmRetryWithTimeout(
       try {
         process.stdin.setRawMode(false)
         process.stdin.pause()
-      } catch { /* ignore */ }
+      } catch {
+        /* ignore */
+      }
     }
   })
 }
@@ -157,24 +160,30 @@ export function processImagesTask(ctx: AppContext): ListrTask<AppContext> {
       let successCount = 0
       let skipCount = 0
       const failedImages: FailedImage[] = []
+      const ciMode = ctx.cli.ci
 
       for (let i = 0; i < matches.length; i++) {
         const match = matches[i]
         const imgName = basename(match.src)
         let currentImgStartTime = Date.now()
 
-        // 启动实时计时器
+        // 启动实时计时器（CI 模式下禁用高频刷新）
         let currentStatus = '识别中...'
-        const timerInterval = setInterval(() => {
-          const elapsedSeconds = Math.floor((Date.now() - currentImgStartTime) / 1000)
-          task.output = `识别图片 (${i + 1}/${matches.length}): ${imgName} ${formatTimeDisplay(elapsedSeconds, aiConfig.timeout)} - ${currentStatus}`
-        }, 100)
+        const timerInterval = ciMode
+          ? null
+          : setInterval(() => {
+              const elapsedSeconds = Math.floor((Date.now() - currentImgStartTime) / 1000)
+              task.output = `识别图片 (${i + 1}/${matches.length}): ${imgName} ${formatTimeDisplay(elapsedSeconds, aiConfig.timeout)} - ${currentStatus}`
+            }, 100)
+        if (ciMode) {
+          task.output = `识别图片 (${i + 1}/${matches.length}): ${imgName} - 开始`
+        }
 
         logger.info(`处理图片 (${i + 1}/${matches.length}): ${imgName}`, '识别并替换图片内容')
 
         const imgPath = await resolveImagePath(match.src, mdDir, mediaPath)
         if (!imgPath) {
-          clearInterval(timerInterval)
+          if (timerInterval) clearInterval(timerInterval)
           task.output = `警告: 图片文件不存在: ${match.src}`
           logger.warn(`图片文件不存在: ${match.src}`, '识别并替换图片内容')
           skipCount++
@@ -187,7 +196,7 @@ export function processImagesTask(ctx: AppContext): ListrTask<AppContext> {
           imageBuffer = await readFile(imgPath)
           logger.debug(`读取图片成功，大小: ${imageBuffer.length} bytes`, '识别并替换图片内容')
         } catch {
-          clearInterval(timerInterval)
+          if (timerInterval) clearInterval(timerInterval)
           task.output = `警告: 无法读取图片文件: ${imgPath}`
           logger.warn(`无法读取图片文件: ${imgPath}`, '识别并替换图片内容')
           skipCount++
@@ -195,7 +204,7 @@ export function processImagesTask(ctx: AppContext): ListrTask<AppContext> {
         }
 
         if (imageBuffer.length === 0) {
-          clearInterval(timerInterval)
+          if (timerInterval) clearInterval(timerInterval)
           task.output = `警告: 图片文件为空: ${imgPath}`
           logger.warn(`图片文件为空: ${imgPath}`, '识别并替换图片内容')
           skipCount++
@@ -218,7 +227,7 @@ export function processImagesTask(ctx: AppContext): ListrTask<AppContext> {
               currentImgStartTime = Date.now()
             }
           )
-          clearInterval(timerInterval)
+          if (timerInterval) clearInterval(timerInterval)
           const elapsedSeconds = Math.floor((Date.now() - currentImgStartTime) / 1000)
           task.output = `识别图片 (${i + 1}/${matches.length}): ${imgName} ${formatTimeDisplay(elapsedSeconds, aiConfig.timeout)} - 完成`
           logger.info(
@@ -230,7 +239,7 @@ export function processImagesTask(ctx: AppContext): ListrTask<AppContext> {
           const replacement = buildReplacement(match, result, imgName)
           replacements.set(match.fullMatch, { replacement, isBlock: match.isBlock })
         } catch (err) {
-          clearInterval(timerInterval)
+          if (timerInterval) clearInterval(timerInterval)
           const errMsg = err instanceof Error ? err.message : String(err)
           const elapsedSeconds = Math.floor((Date.now() - currentImgStartTime) / 1000)
           task.output = `警告: AI 识别失败 (${imgName}) ${formatTimeDisplay(elapsedSeconds, aiConfig.timeout)}: ${errMsg}`
@@ -241,16 +250,24 @@ export function processImagesTask(ctx: AppContext): ListrTask<AppContext> {
       }
 
       // 失败任务重试
+      let retryRound = 0
       while (failedImages.length > 0) {
         const retryConfirmed = await confirmRetryWithTimeout(
-          (msg) => { task.output = msg },
-          failedImages.length
+          (msg) => {
+            task.output = msg
+          },
+          failedImages.length,
+          { ci: ctx.cli.ci, maxRetries: ctx.cli.maxRetries, currentRetry: retryRound }
         )
         if (!retryConfirmed) {
           logger.info(`用户放弃重试 ${failedImages.length} 张失败图片`, '识别并替换图片内容')
           break
         }
-        logger.info(`自动重试 ${failedImages.length} 张失败图片`, '识别并替换图片内容')
+        retryRound++
+        logger.info(
+          `自动重试 ${failedImages.length} 张失败图片 (第 ${retryRound} 轮)`,
+          '识别并替换图片内容'
+        )
 
         const retryList = [...failedImages]
         failedImages.length = 0
@@ -261,10 +278,15 @@ export function processImagesTask(ctx: AppContext): ListrTask<AppContext> {
           const imgName = basename(match.src)
           let retryStartTime = Date.now()
           let retryStatus = '重试识别中...'
-          const timerInterval = setInterval(() => {
-            const elapsedSeconds = Math.floor((Date.now() - retryStartTime) / 1000)
-            task.output = `重试图片 (${i + 1}/${retryList.length}): ${imgName} ${formatTimeDisplay(elapsedSeconds, aiConfig.timeout)} - ${retryStatus}`
-          }, 100)
+          const timerInterval = ciMode
+            ? null
+            : setInterval(() => {
+                const elapsedSeconds = Math.floor((Date.now() - retryStartTime) / 1000)
+                task.output = `重试图片 (${i + 1}/${retryList.length}): ${imgName} ${formatTimeDisplay(elapsedSeconds, aiConfig.timeout)} - ${retryStatus}`
+              }, 100)
+          if (ciMode) {
+            task.output = `重试图片 (${i + 1}/${retryList.length}): ${imgName} - 开始`
+          }
 
           logger.info(`重试图片 (${i + 1}/${retryList.length}): ${imgName}`, '识别并替换图片内容')
 
@@ -281,7 +303,7 @@ export function processImagesTask(ctx: AppContext): ListrTask<AppContext> {
                 retryStartTime = Date.now()
               }
             )
-            clearInterval(timerInterval)
+            if (timerInterval) clearInterval(timerInterval)
             const elapsedSeconds = Math.floor((Date.now() - retryStartTime) / 1000)
             task.output = `重试图片 (${i + 1}/${retryList.length}): ${imgName} ${formatTimeDisplay(elapsedSeconds, aiConfig.timeout)} - 完成`
             logger.info(
@@ -293,7 +315,7 @@ export function processImagesTask(ctx: AppContext): ListrTask<AppContext> {
             const replacement = buildReplacement(match, result, imgName)
             replacements.set(match.fullMatch, { replacement, isBlock: match.isBlock })
           } catch (err) {
-            clearInterval(timerInterval)
+            if (timerInterval) clearInterval(timerInterval)
             const errMsg = err instanceof Error ? err.message : String(err)
             task.output = `重试失败 (${imgName}): ${errMsg}`
             logger.error(`重试失败 (${imgName}): ${errMsg}`, '识别并替换图片内容')

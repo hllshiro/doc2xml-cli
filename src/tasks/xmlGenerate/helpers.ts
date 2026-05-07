@@ -60,8 +60,11 @@ export function formatTimeDisplay(elapsedSeconds: number, timeoutSeconds: number
 
 export function confirmRetryWithTimeout(
   updateOutput: (msg: string) => void,
-  errorCount: number
+  errorCount: number,
+  options: { ci: boolean; maxRetries: number; currentRetry: number }
 ): Promise<boolean> {
+  if (options.currentRetry >= options.maxRetries) return Promise.resolve(false)
+  if (options.ci) return Promise.resolve(true)
   return new Promise((resolve, reject) => {
     let remaining = RETRY_TIMEOUT_SECONDS
 

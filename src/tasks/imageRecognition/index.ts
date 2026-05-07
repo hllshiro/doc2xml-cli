@@ -4,6 +4,5 @@ import { processImagesTask } from './processTask.js'
 
 export const imageRecognitionTask: ListrTask<AppContext> = {
   title: 'AI 图片识别与替换',
-  task: (ctx, task) =>
-    task.newListr([processImagesTask(ctx)], { concurrent: false }),
+  task: (ctx, task) => task.newListr([processImagesTask(ctx)], { concurrent: false }),
 }

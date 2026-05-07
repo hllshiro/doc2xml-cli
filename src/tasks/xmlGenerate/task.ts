@@ -74,14 +74,20 @@ export function generateXmlTask(ctx: AppContext): ListrTask<AppContext> {
           })
         }
 
-        // 启动计时器
+        // 启动计时器（CI 模式下禁用高频刷新）
         let currentSnippet = ''
         const genStartTime = Date.now()
-        const timerInterval = setInterval(() => {
-          const totalElapsed = Math.floor((Date.now() - taskStartTime) / 1000)
-          const genElapsed = Math.floor((Date.now() - genStartTime) / 1000)
-          task.output = `生成 XML (尝试 ${attempt}) ${formatTimeDisplay(genElapsed, aiConfig.timeout)} 总耗时 ${totalElapsed}s | ${currentSnippet}`
-        }, 100)
+        const ciMode = ctx.cli.ci
+        const timerInterval = ciMode
+          ? null
+          : setInterval(() => {
+              const totalElapsed = Math.floor((Date.now() - taskStartTime) / 1000)
+              const genElapsed = Math.floor((Date.now() - genStartTime) / 1000)
+              task.output = `生成 XML (尝试 ${attempt}) ${formatTimeDisplay(genElapsed, aiConfig.timeout)} 总耗时 ${totalElapsed}s | ${currentSnippet}`
+            }, 100)
+        if (ciMode) {
+          task.output = `生成 XML (尝试 ${attempt}) - 开始`
+        }
 
         logger.info(`开始生成 XML (尝试 ${attempt})`, 'xmlGenerate')
 
@@ -96,14 +102,14 @@ export function generateXmlTask(ctx: AppContext): ListrTask<AppContext> {
             },
           })
 
-          clearInterval(timerInterval)
+          if (timerInterval) clearInterval(timerInterval)
           currentXml = extractXmlContent(rawText)
           logger.info(
             `XML 生成完成 (尝试 ${attempt})，长度: ${currentXml.length} 字符`,
             'xmlGenerate'
           )
         } catch (err) {
-          clearInterval(timerInterval)
+          if (timerInterval) clearInterval(timerInterval)
           if (err instanceof TimeoutError) {
             logger.warn(`XML 生成超时 (尝试 ${attempt})`, 'xmlGenerate')
             task.output = `生成超时 (尝试 ${attempt})`
@@ -139,9 +145,13 @@ export function generateXmlTask(ctx: AppContext): ListrTask<AppContext> {
         )
 
         // 询问用户是否重试
-        const retryConfirmed = await confirmRetryWithTimeout((msg) => {
-          task.output = msg
-        }, validation.errors.length)
+        const retryConfirmed = await confirmRetryWithTimeout(
+          (msg) => {
+            task.output = msg
+          },
+          validation.errors.length,
+          { ci: ctx.cli.ci, maxRetries: ctx.cli.maxRetries, currentRetry: attempt - 1 }
+        )
 
         if (!retryConfirmed) {
           logger.info('用户取消重试，使用当前 XML', 'xmlGenerate')

@@ -1,5 +1,6 @@
 import { readFile, writeFile } from 'node:fs/promises'
 import { basename, join } from 'node:path'
+import type { CliOptions } from './cli.js'
 
 export interface OutputContext {
   outFilename: string
@@ -27,10 +28,12 @@ export interface AppContext {
   startFrom?: number
   /** XSD Schema 定义，用于验证 XML 结构 */
   xsdSchema?: XsdSchema
+  /** CLI 参数 */
+  cli: CliOptions
 }
 
-export function createContext(): AppContext {
-  return { inputPath: '', outputPath: '', pandocExec: 'pandoc' }
+export function createContext(cli: CliOptions): AppContext {
+  return { inputPath: '', outputPath: '', pandocExec: 'pandoc', cli }
 }
 
 /** 恢复点映射：value=任务索引, previousLayer=需要加载上下文的前置 layer */

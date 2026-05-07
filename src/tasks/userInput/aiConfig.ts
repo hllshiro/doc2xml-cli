@@ -36,6 +36,22 @@ export const aiConfigTask: ListrTask<AppContext> = {
   title: '配置 AI 视觉识别接口',
   task: async (ctx, task): Promise<void> => {
     logger.info('开始配置 AI 视觉识别接口', '配置 AI 视觉识别接口')
+
+    // CI 模式：直接使用 CLI 参数
+    if (ctx.cli.ci) {
+      aiConfig.baseURL = ctx.cli.aiUrl!
+      aiConfig.apiKey = ctx.cli.aiKey ?? ''
+      aiConfig.model = ctx.cli.aiModel!
+      aiConfig.enableValidation = ctx.cli.aiValidation ?? false
+      aiConfig.timeout = ctx.cli.aiTimeout ?? 0
+      logger.info(
+        `CI 模式 - AI 配置: ${aiConfig.model}${aiConfig.enableValidation ? '（已开启校验）' : ''}`,
+        '配置 AI 视觉识别接口'
+      )
+      return
+    }
+
+    // 交互模式
     const cache = await loadCache()
     logger.debug('已加载缓存', '配置 AI 视觉识别接口')
 
@@ -50,10 +66,7 @@ export const aiConfigTask: ListrTask<AppContext> = {
         task.output =
           `✓ 已从缓存加载 AI 配置: ${aiConfig.model}` +
           (aiConfig.enableValidation ? '（已开启校验）' : '')
-        logger.info(
-          `恢复模式 - 已从缓存加载 AI 配置: ${aiConfig.model}`,
-          '配置 AI 视觉识别接口'
-        )
+        logger.info(`恢复模式 - 已从缓存加载 AI 配置: ${aiConfig.model}`, '配置 AI 视觉识别接口')
         return
       }
       logger.warn('恢复模式 - 缓存中 AI 配置不完整，回退到交互输入', '配置 AI 视觉识别接口')
@@ -62,7 +75,7 @@ export const aiConfigTask: ListrTask<AppContext> = {
     // 交互输入
     aiConfig.baseURL = await task.prompt(ListrInquirerPromptAdapter).run(input, {
       message: '请输入 AI 视觉识别接口地址：',
-      default: cache.aiBaseURL ?? 'http://localhost:1234/v1',
+      default: ctx.cli.aiUrl ?? cache.aiBaseURL ?? 'http://localhost:1234/v1',
       validate: (value: string) => {
         if (value.trim() === '') return '请输入有效的接口地址'
         return true
@@ -72,7 +85,7 @@ export const aiConfigTask: ListrTask<AppContext> = {
 
     aiConfig.apiKey = await task.prompt(ListrInquirerPromptAdapter).run(input, {
       message: '请输入 API Key（无需密钥可留空）：',
-      default: cache.aiApiKey ?? '',
+      default: ctx.cli.aiKey ?? cache.aiApiKey ?? '',
     })
     logger.debug(`API Key 已${aiConfig.apiKey ? '设置' : '留空'}`, '配置 AI 视觉识别接口')
 
@@ -105,17 +118,22 @@ export const aiConfigTask: ListrTask<AppContext> = {
     aiConfig.model = await task.prompt(ListrInquirerPromptAdapter).run(select<string>, {
       message: '请选择视觉识别模型：',
       choices: models.map((id) => ({ name: id, value: id })),
-      default: cache.aiModel && models.includes(cache.aiModel) ? cache.aiModel : undefined,
+      default:
+        ctx.cli.aiModel && models.includes(ctx.cli.aiModel)
+          ? ctx.cli.aiModel
+          : cache.aiModel && models.includes(cache.aiModel)
+            ? cache.aiModel
+            : undefined,
     })
 
     aiConfig.enableValidation = await task.prompt(ListrInquirerPromptAdapter).run(confirm, {
       message: '是否开启识别结果校验？（开启后会对每张图片的识别结果进行二次验证）',
-      default: cache.aiEnableValidation ?? false,
+      default: ctx.cli.aiValidation ?? cache.aiEnableValidation ?? false,
     })
 
     const timeoutInput = await task.prompt(ListrInquirerPromptAdapter).run(input, {
       message: '请输入模型识别超时时间（秒，0表示无限制）：',
-      default: String(cache.aiTimeout ?? 0),
+      default: String(ctx.cli.aiTimeout ?? cache.aiTimeout ?? 0),
       validate: (value: string) => {
         const num = Number(value)
         if (isNaN(num) || num < 0 || !Number.isInteger(num)) {
